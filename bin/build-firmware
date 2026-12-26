@@ -1,16 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 
-# The checkout is a read-only bind mount. CubeMX and cpkg write only to a
-# disposable working copy, including submodule metadata and generated files.
-# CubeMX checks write access to the parent of the project, not just the project.
-mkdir "$HOME/firmware"
+# The shared volume holds exactly this run's checkout and cpkg cache.
 cd "$HOME/firmware"
-cp -R --no-preserve=ownership /src/. .
-if [[ ! -f wtrproject.toml || ! -f CMakePresets.json || ! -d .git ]]; then
-    echo 'Mount a recursive Git checkout of the firmware project at /src:ro' >&2
-    exit 1
-fi
 
 # Never override a request for a different firmware release with our local SDK.
 if ! grep -Eq '^ProjectManager\.FirmwarePackage=STM32Cube FW_H7 V1\.13\.1[[:space:]]*$' ./*.ioc; then
@@ -18,9 +10,7 @@ if ! grep -Eq '^ProjectManager\.FirmwarePackage=STM32Cube FW_H7 V1\.13\.1[[:spac
     exit 1
 fi
 
-# cpkg switches managed repositories to local main even in offline mode.
-# Inside this copy, point it at the superproject gitlink rather than a moving tip.
-git submodule foreach --quiet 'case "$sm_path" in Modules/*) git switch --quiet -C main "$sha1" ;; esac'
+echo 'Generating the firmware project with stm32tool'
 if ! timeout -k 10s 3m stm32tool generate --no-update-check || [[ ! -s cmake/stm32cubemx/CMakeLists.txt ]]; then
     echo 'CubeMX failed to generate the CMake project within 3 minutes' >&2
     if [[ -f $HOME/.stm32cubemx/STM32CubeMX.log ]]; then
@@ -29,7 +19,8 @@ if ! timeout -k 10s 3m stm32tool generate --no-update-check || [[ ! -s cmake/stm
     exit 1
 fi
 cpkg sync --offline
-git submodule foreach --quiet 'test "$(git rev-parse HEAD)" = "$sha1" || { echo "Dependency moved: $sm_path" >&2; exit 1; }'
+# Compare to the committed tree, not a potentially updated staging index.
+git diff --exit-code --ignore-submodules=dirty HEAD -- Modules Support
 
 cmake --preset Debug
 cmake --build --preset Debug --parallel

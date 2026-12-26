@@ -2,12 +2,12 @@
 FROM ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09 AS base
 ENV LANG=C.UTF-8
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-    ca-certificates cmake git ninja-build openjdk-21-jre xvfb xauth fonts-dejavu-core \
+    ca-certificates cmake curl git ninja-build openjdk-21-jre xvfb xauth fonts-dejavu-core \
     libgbm1 libgtk-3-0t64 libnss3 libasound2t64 \
     && rm -rf /var/lib/apt/lists/*
 
 FROM base AS fetch
-RUN apt-get update && apt-get install -y --no-install-recommends curl unzip xz-utils \
+RUN apt-get update && apt-get install -y --no-install-recommends unzip xz-utils \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /tmp/dist
 
@@ -32,15 +32,13 @@ RUN echo '8f6903f8ceb084d9227b9ef991490413014d991874a1e34074443c2a72b14dbd  arm.
 FROM fetch AS tools-download
 RUN curl -fsSL --retry 3 https://github.com/HITSZ-WTRobot/stm32tool/releases/download/v0.7.1/stm32tool-linux-v0.7.1 -o stm32tool \
     && curl -fsSL --retry 3 https://raw.githubusercontent.com/HITSZ-WTRobot/stm32tool/25fda57a5720ae09c78c361ee6b8977dc08de12f/LICENSE -o stm32tool.LICENSE \
-    && curl -fsSL --retry 3 https://github.com/HITSZ-WTRobot-Packages/cpkg/releases/download/v0.6.0-fix1/cpkg-v0.6.0-fix1-x86_64-unknown-linux-gnu.tar.gz -o cpkg.tar.gz \
-    && curl -fsSL --retry 3 https://raw.githubusercontent.com/HITSZ-WTRobot-Packages/index/1324ddb5f3c315a357491d7ee016a60238e06fc0/cpkg_index.json -o cpkg_index.json
+    && curl -fsSL --retry 3 https://github.com/HITSZ-WTRobot-Packages/cpkg/releases/download/v0.6.0-fix1/cpkg-v0.6.0-fix1-x86_64-unknown-linux-gnu.tar.gz -o cpkg.tar.gz
 
 FROM fetch AS tools
 COPY --from=tools-download /tmp/dist/ ./
 RUN echo '8c3f34c0dc59e41bafb48cb9b55daccb3f46c8f71fb4e1d32684bb64c0bddeb4  stm32tool' | sha256sum -c - \
     && echo '45349ceb49e8e6500e526c7ab5355f605a01f2fd7585f43894cad7fdde30f153  stm32tool.LICENSE' | sha256sum -c - \
     && echo '97cc5ac3145d35c44a64cc8c2dabe94ecba136dacdc75d3a7d022654f7a3352b  cpkg.tar.gz' | sha256sum -c - \
-    && echo 'd3c6bff904513ceae29be90f8a8bcac9440a6259ffdfc121fa03497ba780641a  cpkg_index.json' | sha256sum -c - \
     && tar -xzf cpkg.tar.gz --strip-components=1 \
     && install -D stm32tool /out/bin/stm32tool && install cpkg /out/bin/cpkg \
     && install -Dm644 LICENSE /out/share/licenses/cpkg/LICENSE \
@@ -62,9 +60,8 @@ ENV PATH="/opt/arm/bin:${PATH}" HOME=/home/ubuntu CUBE_FW=/opt/STM32Cube_FW_H7_V
 COPY --from=mx /opt/cubemx /opt/cubemx
 COPY --from=arm /opt/arm /opt/arm
 COPY --from=tools /out/ /usr/local/
-COPY --from=tools --chown=ubuntu:ubuntu /tmp/dist/cpkg_index.json /home/ubuntu/.cpkg/cpkg_index.json
 COPY --from=h7 /h7/ ${CUBE_FW}/
-COPY --chmod=755 bin/stm32cubemx bin/build-firmware /usr/local/bin/
+COPY --chmod=755 bin/stm32cubemx bin/prepare-firmware bin/build-firmware /usr/local/bin/
 USER ubuntu
 WORKDIR /home/ubuntu
 CMD ["build-firmware"]

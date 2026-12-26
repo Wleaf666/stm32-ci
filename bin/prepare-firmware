@@ -1,0 +1,27 @@
+#!/bin/bash
+set -euo pipefail
+
+# Refresh the official index outside the checkout. PR files cannot select the
+# download URL. A failed refresh must not fall back to a cached index.
+cd "$HOME"
+echo 'Refreshing the cpkg package index'
+cpkg list --update-index >/dev/null
+sha256sum .cpkg/cpkg_index.json
+
+# Keep the runner checkout read-only. CubeMX needs a writable parent directory.
+mkdir firmware
+cd firmware
+cp -R --no-preserve=ownership /src/. .
+if [[ ! -d .git || ! -f wtrproject.toml || ! -f CMakePresets.json ]]; then
+    echo 'Mount a Git checkout of the firmware project at /src:ro' >&2
+    exit 1
+fi
+
+echo "Firmware commit: $(git rev-parse HEAD)"
+# Public modules use both SSH and HTTPS URLs. Fetch gitlinks, never --remote.
+export GIT_TERMINAL_PROMPT=0 GIT_ALLOW_PROTOCOL=https
+git -c 'url.https://github.com/.insteadOf=git@github.com:' \
+    submodule update --init --recursive --checkout --depth 1
+# cpkg checks out local main even offline. Point it at the pinned commit.
+git submodule foreach --quiet 'case "$sm_path" in Modules/*) git switch --quiet -C main "$sha1" ;; esac'
+git submodule status --recursive
