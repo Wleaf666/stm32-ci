@@ -1,4 +1,8 @@
 #!/bin/sh
 set -eu
-# stm32tool supplies the .ioc script and quiet-mode options.
+# stm32tool generates a temporary -s <script> -q. Without a local catalog
+# CubeMX otherwise prompts to download the SDK even when running with -q.
+if [ "$1" = -s ]; then
+    sed -i "/^project generate$/i project setCustomFWPath \"$CUBE_FW\"" "$2"
+fi
 exec xvfb-run -a java -jar /opt/cubemx/STM32CubeMX "$@"

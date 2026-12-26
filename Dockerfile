@@ -47,7 +47,7 @@ RUN echo '8c3f34c0dc59e41bafb48cb9b55daccb3f46c8f71fb4e1d32684bb64c0bddeb4  stm3
     && install -Dm644 stm32tool.LICENSE /out/share/licenses/stm32tool/LICENSE
 
 FROM fetch AS h7
-# CubeMX discovers this exact version by its package.xml and repository path.
+# Keep the Git release and its submodules together; no online CubeMX catalog is installed.
 RUN git clone --depth 1 --sparse --filter=blob:none --branch v1.13.1 https://github.com/STMicroelectronics/STM32CubeH7.git /h7 \
     && cd /h7 && test "$(git rev-parse HEAD)" = 4a358b8aad71369e1af744ad54e28235c578882f \
     && git sparse-checkout set Drivers/CMSIS/Include Drivers/CMSIS/Core/Include Drivers/CMSIS/RTOS2/Include Drivers/CMSIS/Device/ST Middlewares/Third_Party \
@@ -58,14 +58,13 @@ RUN git clone --depth 1 --sparse --filter=blob:none --branch v1.13.1 https://git
 FROM base
 LABEL org.opencontainers.image.source="https://github.com/Wleaf666/stm32-ci" \
       org.opencontainers.image.description="Linux amd64: STM32CubeMX 6.18.1, STM32CubeH7 1.13.1, Arm GNU 14.3, stm32tool 0.7.1, cpkg 0.6.0-fix1"
-ENV PATH="/opt/arm/bin:${PATH}" HOME=/home/ubuntu
+ENV PATH="/opt/arm/bin:${PATH}" HOME=/home/ubuntu CUBE_FW=/opt/STM32Cube_FW_H7_V1.13.1
 COPY --from=mx /opt/cubemx /opt/cubemx
 COPY --from=arm /opt/arm /opt/arm
 COPY --from=tools /out/ /usr/local/
 COPY --from=tools --chown=ubuntu:ubuntu /tmp/dist/cpkg_index.json /home/ubuntu/.cpkg/cpkg_index.json
-COPY --from=h7 /h7/ /home/ubuntu/STM32Cube/Repository/STM32Cube_FW_H7_V1.13.1/
+COPY --from=h7 /h7/ ${CUBE_FW}/
 COPY --chmod=755 bin/stm32cubemx bin/build-firmware /usr/local/bin/
-RUN install -d -o ubuntu -g ubuntu /workspace
 USER ubuntu
-WORKDIR /workspace
+WORKDIR /home/ubuntu
 CMD ["build-firmware"]
