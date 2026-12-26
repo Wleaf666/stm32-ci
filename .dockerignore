@@ -1,0 +1,5 @@
+**
+!Dockerfile
+!bin/
+!bin/stm32cubemx
+!bin/build-firmware

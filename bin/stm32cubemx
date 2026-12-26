@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+# stm32tool supplies the .ioc script and quiet-mode options.
+exec xvfb-run -a java -jar /opt/cubemx/STM32CubeMX "$@"

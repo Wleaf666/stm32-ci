@@ -1,0 +1,22 @@
+#!/bin/bash
+set -euo pipefail
+
+# The checkout is a read-only bind mount. CubeMX and cpkg write only to a
+# disposable working copy, including submodule metadata and generated files.
+cd /workspace
+cp -R --no-preserve=ownership /src/. .
+if [[ ! -f wtrproject.toml || ! -f CMakePresets.json || ! -d .git ]]; then
+    echo 'Mount a recursive Git checkout of the firmware project at /src:ro' >&2
+    exit 1
+fi
+
+# cpkg switches managed repositories to local main even in offline mode.
+# Inside this copy, point it at the superproject gitlink rather than a moving tip.
+git submodule foreach --quiet 'case "$sm_path" in Modules/*) git switch --quiet -C main "$sha1" ;; esac'
+stm32tool generate --no-update-check
+cpkg sync --offline
+git submodule foreach --quiet 'test "$(git rev-parse HEAD)" = "$sha1" || { echo "Dependency moved: $sm_path" >&2; exit 1; }'
+
+cmake --preset Debug
+cmake --build --preset Debug --parallel
+arm-none-eabi-size build/Debug/*.elf
