@@ -1,0 +1,21 @@
+#MicroXplorer Configuration settings - do not modify
+File.Version=6
+Mcu.Family=STM32H7
+Mcu.IP0=NVIC
+Mcu.IP1=RCC
+Mcu.IP2=SYS
+Mcu.IPNb=3
+Mcu.Name=STM32H723VETx
+Mcu.Package=LQFP100
+Mcu.PinsNb=0
+Mcu.UserName=STM32H723VETx
+MxCube.Version=6.19.0
+MxDb.Version=DB.6.0.190
+ProjectManager.DeviceId=STM32H723VETx
+ProjectManager.FirmwarePackage=STM32Cube FW_H7 V1.13.1
+ProjectManager.MainLocation=Core/Src
+ProjectManager.ProjectFileName=smoke.ioc
+ProjectManager.ProjectName=smoke
+ProjectManager.TargetToolchain=CMake
+ProjectManager.UnderRoot=true
+board=custom

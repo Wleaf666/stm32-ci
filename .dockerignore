@@ -2,5 +2,6 @@
 !Dockerfile
 !bin/
 !bin/stm32cubemx
+!bin/check-cubemx
 !bin/prepare-firmware
 !bin/build-firmware

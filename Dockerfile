@@ -12,13 +12,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends unzip xz-utils 
 WORKDIR /tmp/dist
 
 FROM fetch AS mx-download
-RUN curl -fsSL --retry 3 --header 'If-Match: "f7aae33a19027af7b682b52406d30b97"' \
-    https://sw-center.st.com/packs/resource/library/stm32cube_mx_v6181-lin.zip -o cube.zip
+RUN curl -fsSL --retry 3 \
+    https://sw-center.st.com/packs/resource/library/stm32cube_mx_v6190-lin.zip -o cube.zip \
+    && echo 'aa593afdd48c94ab2de2597ea2170f964679e9d5a66fa2c5c249d18d74900ea0  cube.zip' | sha256sum -c -
 
 FROM fetch AS mx
 COPY --from=mx-download /tmp/dist/cube.zip .
 RUN unzip -q cube.zip 'MX/*' -d /opt && mv /opt/MX /opt/cubemx \
-    && grep -q 'DB.6.0.181' /opt/cubemx/db/package.xml \
+    && grep -Fq 'Release="DB.6.0.190"' /opt/cubemx/db/package.xml \
     && test -s /opt/cubemx/help/software_license_agreement.pdf
 
 FROM fetch AS arm-download
@@ -55,13 +56,13 @@ RUN git clone --depth 1 --sparse --filter=blob:none --branch v1.13.1 https://git
 
 FROM base
 LABEL org.opencontainers.image.source="https://github.com/Wleaf666/stm32-ci" \
-      org.opencontainers.image.description="Linux amd64: STM32CubeMX 6.18.1, STM32CubeH7 1.13.1, Arm GNU 14.3, stm32tool 0.7.1, cpkg 0.6.0-fix1"
+      org.opencontainers.image.description="Linux amd64: STM32CubeMX 6.19.0 (DB.6.0.190), STM32CubeH7 1.13.1, Arm GNU 14.3, stm32tool 0.7.1, cpkg 0.6.0-fix1"
 ENV PATH="/opt/arm/bin:${PATH}" HOME=/home/ubuntu CUBE_FW=/opt/STM32Cube_FW_H7_V1.13.1
 COPY --from=mx /opt/cubemx /opt/cubemx
 COPY --from=arm /opt/arm /opt/arm
 COPY --from=tools /out/ /usr/local/
 COPY --from=h7 /h7/ ${CUBE_FW}/
-COPY --chmod=755 bin/stm32cubemx bin/prepare-firmware bin/build-firmware /usr/local/bin/
+COPY --chmod=755 bin/stm32cubemx bin/check-cubemx bin/prepare-firmware bin/build-firmware /usr/local/bin/
 USER ubuntu
 WORKDIR /home/ubuntu
 CMD ["build-firmware"]

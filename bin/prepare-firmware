@@ -1,6 +1,9 @@
 #!/bin/bash
 set -euo pipefail
 
+# Reject incompatible projects before contacting any package source.
+check-cubemx /src
+
 # Refresh the official index outside the checkout. PR files cannot select the
 # download URL. A failed refresh must not fall back to a cached index.
 cd "$HOME"

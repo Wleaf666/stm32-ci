@@ -4,15 +4,17 @@ set -euo pipefail
 # The shared volume holds exactly this run's checkout and cpkg cache.
 cd "$HOME/firmware"
 
-# Never override a request for a different firmware release with our local SDK.
-if ! grep -Eq '^ProjectManager\.FirmwarePackage=STM32Cube FW_H7 V1\.13\.1[[:space:]]*$' ./*.ioc; then
-    echo "The .ioc must target STM32Cube FW_H7 V1.13.1 for this image" >&2
+# The offline review worker supplies its own checkout and skips prepare-firmware.
+check-cubemx .
+if [[ -e cmake/stm32cubemx/CMakeLists.txt || -e Core/Src/main.c ]]; then
+    echo 'Use a clean checkout without pre-generated CubeMX sources.' >&2
     exit 1
 fi
 
-echo 'Generating the firmware project with stm32tool'
-if ! timeout -k 10s 3m stm32tool generate --no-update-check || [[ ! -s cmake/stm32cubemx/CMakeLists.txt ]]; then
-    echo 'CubeMX failed to generate the CMake project within 3 minutes' >&2
+echo 'Generating the firmware project with stm32tool and STM32CubeMX 6.19.0 (DB.6.0.190)'
+if ! timeout -k 10s 3m stm32tool generate --no-update-check ||
+   [[ ! -s cmake/stm32cubemx/CMakeLists.txt || ! -s Core/Src/main.c ]]; then
+    echo 'CubeMX did not generate a complete CMake project (timeout: 3 minutes).' >&2
     if [[ -f $HOME/.stm32cubemx/STM32CubeMX.log ]]; then
         tail -n 30 "$HOME/.stm32cubemx/STM32CubeMX.log" >&2
     fi

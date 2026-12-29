@@ -1,0 +1,42 @@
+#!/bin/bash
+set -euo pipefail
+
+# Match stm32tool's single-IOC selection, including hidden files.
+shopt -s nullglob dotglob
+iocs=("$1"/*.ioc)
+if [[ ${#iocs[@]} != 1 || ! -f ${iocs[0]} || -L ${iocs[0]} ]]; then
+    echo 'Expected exactly one regular .ioc file at the project root.' >&2
+    exit 1
+fi
+
+# Never edit the version strings to simulate a CubeMX migration. Reject
+# ambiguous entries rather than accepting the first matching line.
+LC_ALL=C awk '
+    BEGIN {
+        expected["MxCube.Version"] = "6.19.0"
+        expected["MxDb.Version"] = "DB.6.0.190"
+        expected["ProjectManager.FirmwarePackage"] = "STM32Cube FW_H7 V1.13.1"
+    }
+    {
+        sub(/\r$/, "")
+        key = $0
+        sub(/^[ \t]+/, "", key)
+        sub(/[ \t:=].*$/, "", key)
+        if (key in expected) {
+            count[key]++
+            value[key] = $0
+        }
+    }
+    END {
+        for (key in expected) {
+            if (count[key] != 1 || value[key] != key "=" expected[key]) {
+                print "Expected exactly one " key "=" expected[key] > "/dev/stderr"
+                failed = 1
+            }
+        }
+        if (failed) {
+            print "Migrate and save the project with STM32CubeMX 6.19.0. Do not edit version fields by hand." > "/dev/stderr"
+            exit 1
+        }
+    }
+' "${iocs[0]}"
